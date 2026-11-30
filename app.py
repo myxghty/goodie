@@ -40,7 +40,7 @@ PHASES = [
     (8, 12, "morning", "Good morning", "Peak focus hours. Tackle the hard stuff."),
     (12, 16, "afternoon", "Good afternoon", "Lunch done? Time for labs and builds."),
     (16, 19, "evening", "Good evening", "Wrap up, go outside, recharge."),
-    (19, 24, "night", "Good night", "Night mode on. Tinker, revise, then sleep."),
+    (19, 24, "night", "Good night", "It's late. Save your work and get some sleep."),
 ]
 
 def get_now():
