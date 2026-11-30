@@ -1,8 +1,15 @@
 """
+TimeSky - a website that changes with the time of day.
 
+Run:
+    pip install flask
+    python app.py
 Open http://127.0.0.1:5000
 
-
+- The sun moves left -> right across the sky from 6 AM to 6 PM,
+  the crescent moon from 6 PM to 6 AM, in real time.
+- Use the clock in the bottom-right corner to jump to any time:
+  the sun / moon glide along their path to that time.
 """
 from datetime import datetime
 from zoneinfo import ZoneInfo
@@ -12,15 +19,16 @@ from flask import Flask, jsonify, render_template_string, request
 app = Flask(__name__)
 TZ = ZoneInfo("Asia/Kolkata")
 
-# Colors for blending smoothly between neighbouring keyframes.
+# Key colours of the sky at certain hours (hour, top colour, bottom colour).
+# The page blends smoothly between neighbouring keyframes.
 SKY_KEYS = [
     (0.0,  "#050814", "#141a35"),
     (4.5,  "#0b1030", "#2a2350"),
-    (6.0,  "#ff9a8b", "#ffd6a5"),  
+    (6.0,  "#ff9a8b", "#ffd6a5"),   # dawn
     (8.0,  "#6ec3ff", "#d6f0ff"),
-    (12.0, "#2f8fff", "#a8dcff"),  
+    (12.0, "#2f8fff", "#a8dcff"),   # noon
     (16.0, "#4aa3ff", "#ffe3b0"),
-    (18.0, "#ff6a3d", "#7a3b8f"),  
+    (18.0, "#ff6a3d", "#7a3b8f"),   # sunset
     (19.5, "#2a1f55", "#10132b"),
     (24.0, "#050814", "#141a35"),
 ]
@@ -32,7 +40,7 @@ PHASES = [
     (8, 12, "morning", "Good morning", "Peak focus hours. Tackle the hard stuff."),
     (12, 16, "afternoon", "Good afternoon", "Lunch done? Time for labs and builds."),
     (16, 19, "evening", "Good evening", "Wrap up, go outside, recharge."),
-    (19, 24, "night", "Good night", "It's late. Save your work and get some sleep."),
+    (19, 24, "night", "Good night", "Night mode on. Tinker, revise, then sleep."),
 ]
 
 def get_now():
@@ -84,9 +92,11 @@ body{font-family:Outfit,system-ui,sans-serif;overflow:hidden;color:var(--ink,#f5
   animation:twinkle 3s infinite ease-in-out}
 @keyframes twinkle{50%{opacity:.2}}
 
+/* sun and moon are positioned every frame by JS */
 .orb{position:fixed;left:0;top:0;will-change:transform}
 #sun{width:96px;height:96px;margin:-48px 0 0 -48px;border-radius:50%;
   background:radial-gradient(#fff7c2,#ffd23f);box-shadow:0 0 90px 34px rgba(255,210,63,.5)}
+/* crescent: an empty circle whose offset shadow forms the moon */
 #moon{width:80px;height:80px;margin:-40px 0 0 -40px;border-radius:50%;
   box-shadow:20px -6px 0 0 #f4f1de;filter:drop-shadow(0 0 14px rgba(225,230,255,.55));
   transform-origin:center}
@@ -101,10 +111,12 @@ main{position:relative;z-index:2;height:100%;display:flex;flex-direction:column;
 #message{font-size:18px;opacity:.85;max-width:34ch}
 #clock .sec{font-size:.55em;opacity:.8}
 
+/* the plant: grows during the day, fruit drops at midnight */
 #plant{position:fixed;z-index:1;left:0;top:0;width:clamp(140px,19vw,250px);height:auto;overflow:visible}
 .bar{margin-top:1.2rem;width:min(420px,100%);height:6px;border-radius:9px;background:rgba(255,255,255,.25)}
 .bar>div{height:100%;border-radius:9px;background:currentColor}
 
+/* bottom-right clock you can change */
 #dial{position:fixed;right:16px;bottom:16px;z-index:3;width:230px;padding:14px 16px;
   border-radius:16px;color:#fff;background:rgba(10,14,30,.72);
   font-size:14px;display:grid;gap:10px}
@@ -129,7 +141,7 @@ main{position:relative;z-index:2;height:100%;display:flex;flex-direction:column;
 <svg id="plant" viewBox="0 0 220 320" aria-hidden="true">
   <defs><clipPath id="aboveGround"><rect x="-300" y="-400" width="820" height="696"/></clipPath></defs>
   <g clip-path="url(#aboveGround)">
-  <g id="old"></g>                      
+  <g id="old"></g>                      <!-- yesterday's plant, withers after midnight -->
   <path id="stem" fill="none" stroke="#3f8f3a" stroke-linecap="round"/>
   <g id="leaves"></g>
   <g id="flower"></g>
@@ -193,6 +205,7 @@ main{position:relative;z-index:2;height:100%;display:flex;flex-direction:column;
   }
 
   // ---- time keeping ----
+  // offsetMs = how far the shown time is from real time (0 = live)
   let offsetMs = 0;
   const istParts = d => {
     const p = new Intl.DateTimeFormat('en-GB', {timeZone: 'Asia/Kolkata',
@@ -214,10 +227,19 @@ main{position:relative;z-index:2;height:100%;display:flex;flex-direction:column;
   };
 
 
+  // ---- the plant ----
+  // Day cycle (shown hour h):
+  //  0:00-0:18  ripe fruit drops from yesterday's plant and bounces on the soil
+  //  0:18-1:30  old plant withers away, fruit shrinks and turns into a seed
+  //  1:30-3:00  seed sinks into the soil
+  //  3:00-12:00 sprout -> stem grows, leaves unfold
+  // 11:00-14:00 bud forms, 14:00-17:00 flower blooms, 19:00-20:30 petals fall
+  // 18:30-22:00 fruit grows, 21:00-23:30 it ripens green -> red ... repeat
   const NS = 'http://www.w3.org/2000/svg';
   const GROUND = 292, BASEX = 110, FULL = 205;
+  // leaf positions up the stem (fraction of height); the last two are the pair at the tip
   const LEAF_F = [.18, .3, .42, .54, .66, .78, .86, .86];
-  const LEAF_S = [1, 1, 1, 1, 1, 1, .7, .7];          
+  const LEAF_S = [1, 1, 1, 1, 1, 1, .7, .7];          // full size of each leaf
   const LEAF_D = 'M0 0 Q14 -11 30 0 Q14 11 0 0Z';
   const seg = (h, a, b) => Math.max(0, Math.min(1, (h - a) / (b - a)));
   const mk = (tag, attrs, parent) => {
@@ -226,7 +248,7 @@ main{position:relative;z-index:2;height:100%;display:flex;flex-direction:column;
     parent.appendChild(e); return e;
   };
   const hex = c => css(c);
-  function stemPt(H, bend, topX, f) {         
+  function stemPt(H, bend, topX, f) {           // point on the curved stem
     const p0 = [BASEX, GROUND + 6], p1 = [BASEX + bend, GROUND - H / 2], p2 = [topX, GROUND - H];
     const u = 1 - f;
     return [u*u*p0[0] + 2*u*f*p1[0] + f*f*p2[0], u*u*p0[1] + 2*u*f*p1[1] + f*f*p2[1]];
@@ -236,14 +258,14 @@ main{position:relative;z-index:2;height:100%;display:flex;flex-direction:column;
   const leafTf = (pt, i, s) =>
     `translate(${pt[0]} ${pt[1]}) rotate(${i % 2 ? -150 : -30}) scale(${s})`;
 
-  
+  // yesterday's (full-grown) plant
   const oldG = $('old');
   const oldStem = mk('path', {d: stemD(FULL, 8, BASEX), fill: 'none', 'stroke-width': 6,
                               'stroke-linecap': 'round'}, oldG);
   const oldLeaves = LEAF_F.map((f, i) =>
     mk('path', {d: LEAF_D, transform: leafTf(stemPt(FULL, 8, BASEX, f), i, LEAF_S[i])}, oldG));
 
-  
+  // today's plant
   const leaves = LEAF_F.map(() => mk('path', {d: LEAF_D, fill: '#4fa83d'}, $('leaves')));
   const flower = $('flower');
   for (let i = 0; i < 6; i++)
@@ -256,6 +278,7 @@ main{position:relative;z-index:2;height:100%;display:flex;flex-direction:column;
 
 
   // --- sit the plant exactly on the front hill's surface ---
+  // front hill path: M0 210 Q400 120 800 200 T1440 170  (viewBox 1440 x 300)
   const HILL = [[[0, 210], [400, 120], [800, 200]], [[800, 200], [1200, 280], [1440, 170]]];
   const qb = (a, b, c, t) => (1 - t) ** 2 * a + 2 * (1 - t) * t * b + t * t * c;
   function hillY(x) {                      // y on the hill (viewBox units) at x
@@ -283,7 +306,7 @@ main{position:relative;z-index:2;height:100%;display:flex;flex-direction:column;
   function drawPlant(h, now, night) {
     $('plant').style.filter = `brightness(${1 - night * .45})`;
 
-    // --- old plant ---
+    // --- yesterday's plant + falling fruit (just after midnight) ---
     if (h < 1.5) {
       const wilt = seg(h, 0, 1.2);
       const col = css(mix(GREEN, BROWN, wilt));
@@ -309,14 +332,14 @@ main{position:relative;z-index:2;height:100%;display:flex;flex-direction:column;
       oldG.style.opacity = 0;
     }
 
-    // --- seed---
+    // --- seed: appears from the fruit, then sinks into the soil ---
     if (h >= 0.9 && h < 3) {
       seed.style.opacity = seg(h, 0.9, 1.4);
       seed.setAttribute('cx', BASEX + 18);
       seed.setAttribute('cy', GROUND - 4 + 20 * seg(h, 1.5, 3));
     } else seed.style.opacity = 0;
 
-    // --- plant ---
+    // --- today's plant ---
     const g = seg(h, 3, 12), grow = 1 - (1 - g) ** 2;
     const H = FULL * grow;
     const sway = Math.sin(now / 1400) * 3 * grow;
@@ -327,10 +350,11 @@ main{position:relative;z-index:2;height:100%;display:flex;flex-direction:column;
       stem.style.opacity = 1;
     } else stem.style.opacity = 0;
 
-    
+    // leaves ride up the stem as it grows: they pop out tiny and grow to full size.
+    // The tip pair is there from the first sprout; lower leaves join one by one.
     LEAF_F.forEach((f, i) => {
-      const gi = i >= 6 ? 0 : f * 0.7;              
-      const start = i >= 6 ? 0.55 : 0.3;            
+      const gi = i >= 6 ? 0 : f * 0.7;               // growth level when this leaf appears
+      const start = i >= 6 ? 0.55 : 0.3;            // the sprout's first pair starts bigger
       const s = seg(g, gi, gi + 0.08) * (start + (1 - start) * g) * LEAF_S[i];
       if (s <= 0 || H <= 1) { leaves[i].style.opacity = 0; return; }
       leaves[i].style.opacity = 1;
@@ -358,19 +382,19 @@ main{position:relative;z-index:2;height:100%;display:flex;flex-direction:column;
     }
   }
 
-  
+  // ---- animated "shown" hour: glides toward the target time ----
   let shown = targetHour();
-  let tween = null;                      
+  let tween = null;                       // {from, delta, start, dur}
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
   function glideTo(target) {
-    let delta = ((target - shown) % 24 + 24) % 24;   
-    if (delta > 12) delta -= 24;                       
-    const dur = reduce ? 0 : 1200 + Math.abs(delta) * 220;  
+    let delta = ((target - shown) % 24 + 24) % 24;   // forward distance
+    if (delta > 12) delta -= 24;                       // or go backward if shorter
+    const dur = reduce ? 0 : 1200 + Math.abs(delta) * 220;  // longer jump = longer glide
     tween = {from: shown, delta, start: performance.now(), dur};
   }
   const ease = t => t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
 
-  
+  // ---- place sun / moon on their arc ----
   // t: 0 = rising on the left, 1 = setting on the right
   function place(el, t, extra) {
     const W = innerWidth, H = innerHeight;
@@ -381,7 +405,7 @@ main{position:relative;z-index:2;height:100%;display:flex;flex-direction:column;
     el.style.transform = `translate(${x}px,${y}px)` + (extra || '');
   }
 
-  
+  // ---- render every frame ----
   let lastSec = -1, lastFetchKey = '';
   function frame(now) {
     const target = targetHour();
@@ -408,14 +432,14 @@ main{position:relative;z-index:2;height:100%;display:flex;flex-direction:column;
     $('h1').setAttribute('fill', css(bot.map(v => Math.round(v * .55))));
     $('h2').setAttribute('fill', css(bot.map(v => Math.round(v * .35))));
 
-    
+    // sun 6:00 -> 18:00, moon 18:00 -> 6:00 (both left -> right)
     place(sun, (h - 6) / 12);
     const mt = ((h - 18 + 24) % 24) / 12;
     place(moon, mt > 1.5 ? mt - 2 : mt, ` rotate(${-30 + mt * 60}deg)`); // crescent tilts as it travels
 
     drawPlant(h, now, starsAt(h));
 
-    
+    // clocks (update text once per shown second)
     const sec = Math.floor(h * 3600);
     if (sec !== lastSec) {
       lastSec = sec;
@@ -456,7 +480,7 @@ main{position:relative;z-index:2;height:100%;display:flex;flex-direction:column;
   $('slide').addEventListener('input', e => setShownTime(e.target.value / 60));
   $('live').addEventListener('click', () => {
     offsetMs = 0;
-    $('mode').textContent = 'Live'; 
+    $('mode').textContent = 'Live';
     $('live').disabled = true;
     $('pick').value = '';
     glideTo(targetHour());
@@ -469,4 +493,8 @@ main{position:relative;z-index:2;height:100%;display:flex;flex-direction:column;
 """
 
 if __name__ == "__main__":
-    app.run(debug=True)
+    # Hosting platforms give the port in $PORT and need 0.0.0.0 (all interfaces).
+    # Locally this still opens on http://127.0.0.1:5000
+    import os
+    app.run(host="0.0.0.0", port=int(os.environ.get("PORT", 5000)),
+            debug=os.environ.get("FLASK_DEBUG") == "1")
