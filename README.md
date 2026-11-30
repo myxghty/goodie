@@ -1,6 +1,6 @@
-# TimeSky
+# Hourling
 
-TimeSky is a little website that follows the clock.in the morning and when the sun is low on the left  a plant sprouts. check it again at night and a crescent moon is crossing a starry sky while a fruit ripens on the stem. At midnight the fruit falls, turns into a seed, sinks into the hill, and the whole thing grows back the next day.
+Hourling is a little website that follows the clock.in the morning and when the sun is low on the left  a plant sprouts. check it again at night and a crescent moon is crossing a starry sky while a fruit ripens on the stem. At midnight the fruit falls, turns into a seed, sinks into the hill, and the whole thing grows back the next day.
 
 There's a clock in the corner you can drag to any time of day
 
