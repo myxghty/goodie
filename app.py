@@ -1,5 +1,5 @@
 """
-TimeSky - a website that changes with the time of day.
+Hourling - a website that changes with the time of day.
 
 Run:
     pip install flask
