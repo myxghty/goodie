@@ -1,111 +1,44 @@
-# 🌅 TimeSky
+# TimeSky
 
-A website that changes with the time of day, built with Python and Flask.
+TimeSky is a little website that follows the clock.in the morning and when the sun is low on the left  a plant sprouts. check it again at night and a crescent moon is crossing a starry sky while a fruit ripens on the stem. At midnight the fruit falls, turns into a seed, sinks into the hill, and the whole thing grows back the next day.
 
-The sky, the sun and moon, and a growing plant all follow the real clock (India Standard Time). Leave it open and watch the day go by, or scrub through the day with the clock in the corner.
+There's a clock in the corner you can drag to any time of day
 
-## Features
+## How I built it
 
-- **Live sky:** the background blends smoothly from dawn to noon, sunset and night, and stars fade in after dark.
-- **Moving sun and crescent moon:** the sun rises on the left at 6 AM, arcs across the sky and sets on the right at 6 PM. The crescent moon does the same through the night.
-- **Live clock:** a large clock with seconds, a greeting and a message for each part of the day.
-- **A plant that lives one day at a time:**
+It's the Flask app in `app.py`. the script decides the greeting within the given timeline for each part of the day and hands them to `/api/state`. Everything moving is in javaScript and svg. The sky colour is blended between a few frames using a color pallete I created; The sun and moon follow an arc with respect to time and the plant is drawn from a few shapes that grow, change colour or fall depending on the hour.
 
-  | Time | Stage |
-  |---|---|
-  | 12:00 AM | Ripe fruit drops to the ground |
-  | 12:20–3 AM | Old plant withers, fruit becomes a seed, seed sinks into the soil |
-  | 3 AM–12 PM | Sprout appears, the stem grows and the leaves unfold |
-  | 11 AM–5 PM | Bud forms, then a flower blooms |
-  | 6:30–11:30 PM | Fruit grows and ripens from green to red |
+It started as a static gradient that I made to switched at fixed times. I kept pushing it further:
 
-  Then the cycle starts again.
-- **Time-travel clock:** pick a time or drag the slider in the corner, and the sun, moon, sky and plant glide to that moment. Press **Live** to return to the real time.
-- Works on phones and desktops, and respects the device's reduced-motion setting.
+- the sun and moon had to actually travel left to right, not fade.
+- the moon had to be a crescent.
+- the main clock needed seconds.
+- the plant needed leaves even when tiny.
+- the plant had to look like it grows out of the hill.
 
-## Tech stack
+so this project took a good load of time to work on and finish.
 
-- **Backend:** Python and Flask. It works out the greeting and message for the time and serves the page and a small JSON API.
-- **Frontend:** plain HTML, CSS and JavaScript, with SVG for the hills and the plant. The animation is drawn with `requestAnimationFrame`.
-- **Hosting:** Vercel, running Flask as a serverless Python function.
+## What was hard
 
-## Project structure
+- **Working on the plant:** making the background, the sun and the cresent was surprisingly easier than what I initially thought but then I felt like a plant would be a nice touch so I try making it myself first it was very difficult to make it grow give it that animation so I used AI to help me in that it designed a plant well most of it I had to work onto rectifying it so that took me the longest of time.
 
-```
-.
-├── app.py            # Flask app: routes, time logic and the page template
-├── requirements.txt  # Python dependencies
-├── vercel.json       # Vercel deployment config
-└── README.md
-```
+- **Deploying:** so deploying, it wasn't as straight forward as I thought it was I thought I could directly deploy it usig flask but that wasn't possible because it ran on host which then I had to watch a vid on a tutorial to help me deploy it on vercel second time vercel crashed I couldn't figure out why and then I used AI for assistance it gave me the vercel file which I added to the repo and then it started to work
 
-## Run it locally
+## How I used AI
 
-Requirements: Python 3.9 or newer.
+I used AI quite a bit on this to assist me. It wrote the code from my descriptions. I tested it, sent screenshots of what looked wrong and I had it help me fix those. It also explained the deployment errors and how I could fix them. It also helped me write this README as this is one of my very few times writing a README
+
+## Run it
+
+Clone the repo, then from inside the folder:
 
 ```bash
-git clone https://github.com/myxghty/<your-repo-name>.git
-cd <your-repo-name>
 pip install -r requirements.txt
 python app.py
 ```
 
-Open <http://127.0.0.1:5000>.
+Then open http://127.0.0.1:5000. You can preview a time with `/?time=21:30` or the corner clock.
 
-To turn on Flask debug mode while developing (never in production):
+To change the messages, sky colours or time zone, look at the top of `app.py`.
 
-```bash
-FLASK_DEBUG=1 python app.py          # macOS / Linux
-set FLASK_DEBUG=1 && python app.py   # Windows (cmd)
-```
-
-## API
-
-| Route | Description |
-|---|---|
-| `GET /` | The TimeSky page |
-| `GET /api/state` | The greeting and message for the current time |
-| `GET /api/state?time=HH:MM` | The same for a chosen time, e.g. `?time=21:30` |
-
-Example response:
-
-```json
-{
-  "phase": "night",
-  "greeting": "Good night",
-  "message": "Night mode on. Tinker, revise, then sleep."
-}
-```
-
-## Deploy to Vercel
-
-1. Push the repo to GitHub.
-2. Go to [vercel.com/new](https://vercel.com/new) and import the repo.
-3. Leave the **Build**, **Install** and **Output** commands empty, with no overrides. `vercel.json` handles the setup.
-4. Click **Deploy**. The site goes live at `https://<project>.vercel.app`.
-
-> Vercel runs Flask as a serverless function, so there is no port or start command to set. To host it on a server instead (Railway, Render, a VPS or a home server), add `gunicorn` to `requirements.txt` and start it with:
-> ```bash
-> gunicorn app:app --bind 0.0.0.0:$PORT
-> ```
-
-## Customise
-
-All in `app.py`:
-
-- **Time zone:** `TZ = ZoneInfo("Asia/Kolkata")`
-- **Messages for each part of the day:** the `PHASES` list
-- **Sky colours:** the `SKY_KEYS` list (hour, top colour, bottom colour)
-- **Plant timings:** the `seg(h, start, end)` values inside `drawPlant()`
-
-## Ideas for later
-
-- Show your class timetable and the next class
-- Weather-based sky (rain, clouds)
-- Seasons that change the plant and the colours
-- Moon phases that match the real moon
-
-## Author
-
-**Shesanth M**, Computer Science at SRMIST
-[GitHub](https://github.com/myxghty) · [LinkedIn](https://www.linkedin.com/in/shesanth-m-0b4a2a44a/)
+Made by Shesanth M · [GitHub](https://github.com/myxghty)
